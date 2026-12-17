@@ -1,4 +1,4 @@
-// Dummy data for Milestone 1 — owned by Luqman (data layer)
+// Dummy data, shown on the very first run — owned by Luqman (data layer)
 import '../models/event.dart';
 
 List<Event> dummyEvents() => [
@@ -11,7 +11,8 @@ List<Event> dummyEvents() => [
         dateTime: DateTime(2027, 1, 15, 9, 0),
         capacity: 30,
         seatsTaken: 22,
-        description: 'Explore IIUM with your camera and learn composition tips.',
+        description:
+            'Explore IIUM with your camera and learn composition tips.',
         isRegistered: true,
       ),
       Event(
@@ -24,6 +25,7 @@ List<Event> dummyEvents() => [
         capacity: 120,
         seatsTaken: 87,
         description: 'A talk on how AI is used in apps we use every day.',
+        isFavourite: true,
       ),
       Event(
         id: 'e3',
