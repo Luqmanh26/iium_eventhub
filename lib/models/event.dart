@@ -19,6 +19,7 @@ class Event {
   int seatsTaken;
   String description;
   bool isRegistered;
+  bool isFavourite; // Extension E1: favourite / pin events
 
   Event({
     required this.id,
@@ -31,13 +32,14 @@ class Event {
     this.seatsTaken = 0,
     this.description = '',
     this.isRegistered = false,
+    this.isFavourite = false,
   });
 
   // Topic 3 twist: live seat count per event
   int get seatsLeft => capacity - seatsTaken;
   bool get isFull => seatsLeft <= 0;
 
-  // Used in Milestone 2 to save/load with shared_preferences
+  // Object -> Map (so it can be saved as JSON text in shared_preferences)
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -49,8 +51,10 @@ class Event {
         'seatsTaken': seatsTaken,
         'description': description,
         'isRegistered': isRegistered,
+        'isFavourite': isFavourite,
       };
 
+  // Map -> Object (when loading back from shared_preferences)
   factory Event.fromJson(Map<String, dynamic> j) => Event(
         id: j['id'],
         title: j['title'],
@@ -62,16 +66,33 @@ class Event {
         seatsTaken: j['seatsTaken'] ?? 0,
         description: j['description'] ?? '',
         isRegistered: j['isRegistered'] ?? false,
+        isFavourite: j['isFavourite'] ?? false,
       );
+}
+
+const List<String> kMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+// Shared helper: 09:00
+String formatTime(DateTime d) {
+  final hour = d.hour.toString().padLeft(2, '0');
+  final minute = d.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
 }
 
 // Shared helper: 15 Jan 2027, 09:00
 String formatDateTime(DateTime d) {
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  final hour = d.hour.toString().padLeft(2, '0');
-  final minute = d.minute.toString().padLeft(2, '0');
-  return '${d.day} ${months[d.month - 1]} ${d.year}, $hour:$minute';
+  return '${d.day} ${kMonths[d.month - 1]} ${d.year}, ${formatTime(d)}';
 }
