@@ -1,6 +1,9 @@
 // Add / Edit Event form — owned by Syahmi
+// Core item 6: form validation (empty text, capacity must be a number > 0,
+// capacity not below seats already taken).
 import 'package:flutter/material.dart';
 import '../models/event.dart';
+import '../utils/app_style.dart';
 
 class EventFormScreen extends StatefulWidget {
   final Event? event; // null = add new, not null = edit existing
@@ -70,21 +73,25 @@ class _EventFormScreenState extends State<EventFormScreen> {
     });
   }
 
-  // Validation rule 1 & 2: text must not be empty
+  // Validation rule 1: text must not be empty
   String? _required(String? value, String label) {
-    if (value == null || value.trim().isEmpty) return '$label must not be empty';
+    if (value == null || value.trim().isEmpty) {
+      return '$label must not be empty';
+    }
     return null;
   }
 
-  // Validation rule 3: capacity must be a whole number > 0
-  // (and not less than seats already taken when editing)
+  // Validation rule 2: capacity must be a whole number > 0
+  // Validation rule 3: when editing, not less than seats already taken
   String? _validateCapacity(String? value) {
     final number = int.tryParse(value?.trim() ?? '');
     if (number == null || number <= 0) {
       return 'Capacity must be a number greater than 0';
     }
     final taken = widget.event?.seatsTaken ?? 0;
-    if (number < taken) return 'Capacity cannot be less than $taken (seats taken)';
+    if (number < taken) {
+      return 'Capacity cannot be less than $taken (seats taken)';
+    }
     return null;
   }
 
@@ -124,87 +131,113 @@ class _EventFormScreenState extends State<EventFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit Event' : 'Add Event')),
+      appBar: AppBar(title: Text(_isEditing ? 'Edit Event' : 'New Event')),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            _sectionLabel('Event info'),
             TextFormField(
               controller: _titleCtrl,
+              textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Event title',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.title_rounded),
               ),
               validator: (v) => _required(v, 'Title'),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _clubCtrl,
+              textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Organising club',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.groups_rounded),
               ),
               validator: (v) => _required(v, 'Club name'),
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _venueCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Venue',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) => _required(v, 'Venue'),
-            ),
-            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _category,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Category',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(categoryIcon(_category),
+                    color: categoryColor(_category)),
               ),
               items: kEventCategories
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                   .toList(),
               onChanged: (value) => setState(() => _category = value!),
             ),
-            const SizedBox(height: 12),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                side: const BorderSide(color: Colors.grey),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              leading: const Icon(Icons.calendar_today),
-              title: const Text('Date and time'),
-              subtitle: Text(formatDateTime(_dateTime)),
-              trailing: const Icon(Icons.edit),
+            _sectionLabel('When & where'),
+            InkWell(
               onTap: _pickDateTime,
+              borderRadius: BorderRadius.circular(14),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Date and time',
+                  prefixIcon: Icon(Icons.calendar_month_rounded),
+                  suffixIcon: Icon(Icons.edit_calendar_rounded),
+                ),
+                child: Text(formatDateTime(_dateTime)),
+              ),
             ),
             const SizedBox(height: 12),
+            TextFormField(
+              controller: _venueCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Venue',
+                prefixIcon: Icon(Icons.place_rounded),
+              ),
+              validator: (v) => _required(v, 'Venue'),
+            ),
+            _sectionLabel('Seats & details'),
             TextFormField(
               controller: _capacityCtrl,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'Capacity (seats)',
-                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.event_seat_rounded),
               ),
               validator: _validateCapacity,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _descCtrl,
-              maxLines: 3,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
+                labelText: 'Description (optional)',
+                alignLabelWithHint: true,
               ),
             ),
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _save,
-              child: Text(_isEditing ? 'Save changes' : 'Add event'),
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: _save,
+                icon: Icon(_isEditing ? Icons.save_rounded : Icons.add_rounded),
+                label: Text(_isEditing ? 'Save changes' : 'Add event'),
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 10, left: 4),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 12,
+          letterSpacing: 1,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );
