@@ -1,15 +1,21 @@
-// Profile & About screen — owned by Luqman
-// Shows: profile summary, my registered events (reuses EventCard),
-// about the app, and the team
+// My Events & About screen (proposal: "My Events screen") — owned by Luqman
+// Shows: my stats, my registered events (reuses EventCard), about the app, team.
 import 'package:flutter/material.dart';
 import '../models/event.dart';
+import '../utils/app_style.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/event_card.dart';
 import 'event_detail_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  final List<Event> events;
+  final List<Event> events; // the same list the Event List screen holds
+  final VoidCallback onChanged; // tells the list screen to save
 
-  const ProfileScreen({super.key, required this.events});
+  const ProfileScreen({
+    super.key,
+    required this.events,
+    required this.onChanged,
+  });
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -17,175 +23,185 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const List<Map<String, String>> _team = [
-    {'initial': 'M', 'name': 'Muhammad Muaz bin Zulkifli', 'matric': '2311157', 'role': 'Event List screen + EventCard'},
-    {'initial': 'N', 'name': 'Muhammad Naqib bin Rosli', 'matric': '2310795', 'role': 'Event Details screen'},
-    {'initial': 'S', 'name': 'Muhammad Syahmi Aiman bin Mohd Amin', 'matric': '2311469', 'role': 'Add / Edit Event form'},
-    {'initial': 'L', 'name': 'Muhammad Luqman Hakim bin Isman', 'matric': '2318609', 'role': 'Profile & About + data layer'},
+    {
+      'name': 'Muhammad Muaz bin Zulkifli',
+      'matric': '2311157',
+      'role': 'Event List + EventCard'
+    },
+    {
+      'name': 'Muhammad Naqib bin Rosli',
+      'matric': '2310795',
+      'role': 'Event Details + SeatBar'
+    },
+    {
+      'name': 'Muhammad Syahmi Aiman bin Mohd Amin',
+      'matric': '2311469',
+      'role': 'Add / Edit Form'
+    },
+    {
+      'name': 'Muhammad Luqman Hakim bin Isman',
+      'matric': '2318609',
+      'role': 'My Events + Data + Storage'
+    },
   ];
 
-  // Open an event's details, then refresh when coming back
-  // (the user may have cancelled the registration there)
   Future<void> _openDetail(Event event) async {
-    await Navigator.push(
+    final deleted = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => EventDetailScreen(event: event)),
+      MaterialPageRoute(
+        builder: (_) =>
+            EventDetailScreen(event: event, onChanged: widget.onChanged),
+      ),
     );
     if (!mounted) return;
-    setState(() {});
+    if (deleted == true) {
+      widget.events.remove(event);
+      widget.onChanged();
+    }
+    setState(() {}); // event may have been unregistered or deleted
   }
 
-  Widget _sectionTitle(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-      ),
-    );
-  }
-
-  // One number with a label under it, used in the profile summary
-  Widget _statBox(String value, String label) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          Text(label, textAlign: TextAlign.center),
-        ],
-      ),
-    );
+  void _toggleFavourite(Event event) {
+    setState(() => event.isFavourite = !event.isFavourite);
+    widget.onChanged();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Keep only the events the student registered for, soonest first
     final registered = widget.events.where((e) => e.isRegistered).toList();
-    registered.sort((a, b) => a.dateTime.compareTo(b.dateTime));
-
-    // How many different clubs those events come from
-    final clubCount = registered.map((e) => e.clubName).toSet().length;
+    final favourites = widget.events.where((e) => e.isFavourite).length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile & About')),
+      appBar: AppBar(title: const Text('My Events & About')),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          // 1. Profile summary
-          Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 32,
-                    child: Icon(Icons.person, size: 36),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'IIUM Student',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  const Text('Campus event participant'),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      _statBox('${registered.length}', 'Registered\nevents'),
-                      _statBox('$clubCount', 'Clubs'),
-                      _statBox('${widget.events.length}', 'Events\non campus'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 2. My registered events (EventCard reused from the list screen)
+          _profileHeader(registered.length, favourites),
           _sectionTitle('My registered events'),
           if (registered.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'You have not registered for any events yet. '
-                'Open an event on the home screen and tap Register.',
-              ),
+            const EmptyState(
+              icon: Icons.confirmation_number_outlined,
+              title: 'No registrations yet',
+              message: 'Open an event and tap "Register now".',
             )
           else
             ...registered.map(
-              (e) => EventCard(event: e, onTap: () => _openDetail(e)),
+              (e) => EventCard(
+                event: e,
+                onTap: () => _openDetail(e),
+                onFavouriteTap: () => _toggleFavourite(e),
+              ),
             ),
-
-          // 3. About the app
           _sectionTitle('About IIUM EventHub'),
           const Card(
-            margin: EdgeInsets.symmetric(horizontal: 12),
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.info_outline),
-                  title: Text('What is IIUM EventHub?'),
-                  subtitle: Text(
-                    'One place for every IIUM club and society to post its '
-                    'events, so students can see what each club does and '
-                    'register in one tap.',
-                  ),
-                ),
-                ListTile(
-                  leading: Icon(Icons.event_seat_outlined),
-                  title: Text('Live seat count'),
-                  subtitle: Text(
-                    'Every event shows how many seats are left. '
-                    'Full events cannot be joined.',
-                  ),
-                ),
-                ListTile(
-                  leading: Icon(Icons.school_outlined),
-                  title: Text('Course'),
-                  subtitle: Text(
-                    'CSCI 4311 Mobile Application Development, Section 1\n'
-                    'Topic 3: Campus Events',
-                  ),
-                ),
-                ListTile(
-                  leading: Icon(Icons.groups_outlined),
-                  title: Text('Group'),
-                  subtitle: Text('Flutter in Heart'),
-                ),
-                ListTile(
-                  leading: Icon(Icons.verified_outlined),
-                  title: Text('Version'),
-                  subtitle: Text('1.0.0'),
-                ),
-              ],
+            color: kCardColor,
+            elevation: 0,
+            shape: kCardShape,
+            margin: EdgeInsets.symmetric(horizontal: 16),
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'One place for every IIUM club to post its events, so students '
+                'can see what each club does, check how many seats are left, '
+                'and register in one tap.\n\n'
+                'Version 1.0.0 · CSCI 4311 Mobile Application Development, Section 1',
+                style: TextStyle(height: 1.4),
+              ),
             ),
           ),
-
-          // 4. Team
           _sectionTitle('Team'),
           Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
+            color: kCardColor,
+            elevation: 0,
+            shape: kCardShape,
+            margin: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
-              children: _team
-                  .map(
-                    (m) => ListTile(
-                      leading: CircleAvatar(child: Text(m['initial']!)),
-                      title: Text(m['name']!),
-                      subtitle: Text('${m['matric']} · ${m['role']}'),
-                    ),
-                  )
-                  .toList(),
+              children: _team.map((m) {
+                return ListTile(
+                  leading: CircleAvatar(
+                    child: Text(_initials(m['name']!)),
+                  ),
+                  title: Text(m['name']!,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${m['matric']} · ${m['role']}'),
+                );
+              }).toList(),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // "Muhammad Muaz bin Zulkifli" -> "MZ" (2nd word + last word)
+  String _initials(String name) {
+    final parts = name.split(' ');
+    return '${parts[1][0]}${parts.last[0]}';
+  }
+
+  Widget _profileHeader(int registeredCount, int favouriteCount) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          colors: [scheme.primary, scheme.tertiary],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        children: [
+          const CircleAvatar(
+            radius: 32,
+            backgroundColor: Colors.white,
+            child: Icon(Icons.school_rounded, size: 34),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'IIUM Student',
+            style: TextStyle(
+                color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _stat('${widget.events.length}', 'Events'),
+              _stat('$registeredCount', 'Registered'),
+              _stat('$favouriteCount', 'Favourites'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String value, String label) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold)),
+          Text(label, style: const TextStyle(color: Colors.white70)),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
+      child: Text(
+        text,
+        style: Theme.of(context)
+            .textTheme
+            .titleMedium
+            ?.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }
